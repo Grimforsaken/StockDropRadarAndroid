@@ -1,0 +1,56 @@
+name: Build Android APK
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Verify and unpack Android source
+        shell: bash
+        run: |
+          cat archive-part-{1..7}.txt | base64 --decode > android-source.tar.xz
+          echo 'b02c28d3a8dc8ae7197093d7a9c77cf537d330d2cf59e4c0b685ad6be8a0905d  android-source.tar.xz' | sha256sum --check
+          tar -xJf android-source.tar.xz
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+      - name: Install Android SDK platform
+        run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Build installable debug APK
+        run: gradle --no-daemon assembleDebug
+      - name: Name APK
+        run: cp app/build/outputs/apk/debug/app-debug.apk StockDropRadar-Android-v1.1.apk
+      - name: Upload installable APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: StockDropRadar-Android-v1.1-APK
+          path: StockDropRadar-Android-v1.1.apk
+          if-no-files-found: error
+      - name: Publish direct APK download
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if gh release view v1.1.0-android; then
+            gh release upload v1.1.0-android StockDropRadar-Android-v1.1.apk --clobber
+          else
+            gh release create v1.1.0-android StockDropRadar-Android-v1.1.apk \
+              --title "Stock Drop Radar Android v1.1" \
+              --notes "Personal-testing APK. Stock price drops, company news, background alerts. Uses unofficial market data; alerts are not guaranteed real time."
+          fi
