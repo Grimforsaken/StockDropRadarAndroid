@@ -1,7 +1,5 @@
-name: Build Android APK
+name: Legacy Debug APK - Not Updateable
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 permissions:
