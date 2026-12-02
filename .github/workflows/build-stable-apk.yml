@@ -1,0 +1,87 @@
+name: Build Stable Android Release
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Unpack verified Android source
+        shell: bash
+        run: |
+          cat archive-part-{1..7}.txt | base64 --decode > android-source.tar.xz
+          echo 'b02c28d3a8dc8ae7197093d7a9c77cf537d330d2cf59e4c0b685ad6be8a0905d  android-source.tar.xz' | sha256sum --check
+          tar -xJf android-source.tar.xz
+          python3 apply_15min_update.py
+          python3 apply_signed_baseline.py
+      - name: Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Install SDK
+        shell: bash
+        run: |
+          SDKROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          SDKMANAGER=$(find "$SDKROOT/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)
+          "$SDKMANAGER" --install 'platforms;android-35' 'build-tools;35.0.0'
+          echo "ANDROID_HOME=$SDKROOT" >> "$GITHUB_ENV"
+      - name: Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Build unsigned release
+        run: gradle --no-daemon assembleRelease
+      - name: Package unsigned APK and signing tools
+        shell: bash
+        run: |
+          mkdir -p build-package
+          cp app/build/outputs/apk/release/app-release-unsigned.apk build-package/StockDropRadar-Android-v1.3-unsigned.apk
+          cp "$ANDROID_HOME/build-tools/35.0.0/lib/apksigner.jar" build-package/apksigner.jar
+          cp "$ANDROID_HOME/build-tools/35.0.0/zipalign" build-package/zipalign
+          chmod +x build-package/zipalign
+      - name: Upload private signing input
+        uses: actions/upload-artifact@v4
+        with:
+          name: StockDropRadar-v1.3-unsigned-and-signing-tools
+          path: build-package/
+          if-no-files-found: error
+      - name: Sign APK if permanent signing password configured
+        shell: bash
+        env:
+          RADAR_SIGNING_PASSWORD: ${{ secrets.RADAR_SIGNING_PASSWORD }}
+        run: |
+          if [ -z "$RADAR_SIGNING_PASSWORD" ]; then
+            echo "SIGNING_READY=false" >> "$GITHUB_ENV"
+            echo "Signed releases require repository secret RADAR_SIGNING_PASSWORD"
+            exit 0
+          fi
+          base64 -d signing/stockdropradar-key.p12.enc.b64 > "$RUNNER_TEMP/key.enc"
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 250000 -md sha256 -in "$RUNNER_TEMP/key.enc" -out "$RUNNER_TEMP/key.p12" -pass env:RADAR_SIGNING_PASSWORD
+          echo "451a50a004211ece9d0aa2aee768410ef358b4b1219e0af96ca6d1aa15ebd2a7  $RUNNER_TEMP/key.p12" | sha256sum -c
+          build-package/zipalign -f 4 build-package/StockDropRadar-Android-v1.3-unsigned.apk "$RUNNER_TEMP/aligned.apk"
+          java -jar build-package/apksigner.jar sign --ks "$RUNNER_TEMP/key.p12" --ks-key-alias stockdropradar --ks-pass env:RADAR_SIGNING_PASSWORD --key-pass env:RADAR_SIGNING_PASSWORD --out StockDropRadar-Android-v1.3.apk "$RUNNER_TEMP/aligned.apk"
+          java -jar build-package/apksigner.jar verify --verbose --print-certs StockDropRadar-Android-v1.3.apk
+          echo "SIGNING_READY=true" >> "$GITHUB_ENV"
+      - name: Upload signed APK
+        if: env.SIGNING_READY == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: StockDropRadar-v1.3-Permanent-Signature-APK
+          path: StockDropRadar-Android-v1.3.apk
+      - name: Publish signed APK release
+        if: env.SIGNING_READY == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          if gh release view v1.3.0-stable; then
+            gh release upload v1.3.0-stable StockDropRadar-Android-v1.3.apk --clobber
+          else
+            gh release create v1.3.0-stable StockDropRadar-Android-v1.3.apk --title "Stock Drop Radar v1.3 - Stable Signing" --notes "First version using a permanent signing key. Later updates can install over it when signed with the same key."
+          fi
