@@ -1,9 +1,20 @@
 # Stock Drop Radar for Android
 
-This repository builds an Android APK for **Stock Drop Radar** using GitHub Actions. It monitors selected stocks for configured percentage drops, shows recent price charts and relevant company headlines, and can schedule background checks.
+Android app for watchlist monitoring, stock-drop alerts, charts, related company headlines and optional 15-minute background checks.
 
-**Install:** open the **Actions** tab, select the latest successful **Build Android APK** run, download the `StockDropRadar-debug-apk` artifact, extract `app-debug.apk`, and install it on Android. This debug APK is intended for personal testing, not Play Store distribution.
+## Install and update
 
-The app uses unofficial Yahoo Finance data and Google News RSS. Prices may be delayed or unavailable, and Android background checks are best-effort rather than instant. This app does not trade stocks.
+Use the **permanently signed release APK**, not the automatic debug APK. After installing the signed v1.3 baseline, later APKs signed with the **same key** and a **higher versionCode** can install over it while preserving local app data. Earlier v1.1/v1.2 debug APKs cannot be upgraded in place to this differently signed baseline.
 
-The source project is provided in the `android-source.tar.xz.b64` archive and automatically unpacked by the GitHub Actions workflow before building.
+Stable signed releases: https://github.com/Grimforsaken/StockDropRadarAndroid/releases
+
+## Build workflows
+
+- `Build Stable Android Release` compiles a release APK and signs it when the GitHub Actions repository secret `RADAR_SIGNING_PASSWORD` is present and correct. Successful signing publishes the signed `v1.3.0-stable` release.
+- `Build Android APK` builds a **debug** APK for testing. Do **not** distribute or install debug builds over the stable signed app; debug signing keys can change.
+
+The encrypted PKCS#12 signing key is in `signing/stockdropradar-key.p12.enc.b64`. Its decryption password must be stored as a GitHub Actions repository secret and backed up privately, **not** committed or posted in issues. Keep an offline backup of the signing key and password; losing them prevents future compatible updates.
+
+## Limitations
+
+Stock prices use unofficial Yahoo Finance data and news uses Google News RSS. Prices may be delayed or unavailable. Android background checks via WorkManager are best effort; battery management and connectivity can delay 15-minute checks. The app does not place trades.
