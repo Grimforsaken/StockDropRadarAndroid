@@ -42,6 +42,7 @@ jobs:
         run: |
           mkdir -p build-package
           cp app/build/outputs/apk/release/app-release-unsigned.apk build-package/StockDropRadar-Android-v1.3-unsigned.apk
+          "$ANDROID_HOME/build-tools/35.0.0/zipalign" -f -p 4 build-package/StockDropRadar-Android-v1.3-unsigned.apk build-package/StockDropRadar-Android-v1.3-aligned-unsigned.apk
           cp "$ANDROID_HOME/build-tools/35.0.0/lib/apksigner.jar" build-package/apksigner.jar
           cp "$ANDROID_HOME/build-tools/35.0.0/zipalign" build-package/zipalign
           chmod +x build-package/zipalign
