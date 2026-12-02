@@ -19,6 +19,8 @@ jobs:
           cat archive-part-{1..7}.txt | base64 --decode > android-source.tar.xz
           echo 'b02c28d3a8dc8ae7197093d7a9c77cf537d330d2cf59e4c0b685ad6be8a0905d  android-source.tar.xz' | sha256sum --check
           tar -xJf android-source.tar.xz
+      - name: Apply 15-minute monitoring update
+        run: python3 apply_15min_update.py
       - name: Set up Java
         uses: actions/setup-java@v4
         with:
@@ -39,22 +41,22 @@ jobs:
       - name: Build installable debug APK
         run: gradle --no-daemon assembleDebug
       - name: Name APK
-        run: cp app/build/outputs/apk/debug/app-debug.apk StockDropRadar-Android-v1.1.apk
+        run: cp app/build/outputs/apk/debug/app-debug.apk StockDropRadar-Android-v1.2.apk
       - name: Upload installable APK
         uses: actions/upload-artifact@v4
         with:
-          name: StockDropRadar-Android-v1.1-APK
-          path: StockDropRadar-Android-v1.1.apk
+          name: StockDropRadar-Android-v1.2-APK
+          path: StockDropRadar-Android-v1.2.apk
           if-no-files-found: error
       - name: Publish direct APK download
         continue-on-error: true
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          if gh release view v1.1.0-android; then
-            gh release upload v1.1.0-android StockDropRadar-Android-v1.1.apk --clobber
+          if gh release view v1.2.0-android; then
+            gh release upload v1.2.0-android StockDropRadar-Android-v1.2.apk --clobber
           else
-            gh release create v1.1.0-android StockDropRadar-Android-v1.1.apk \
-              --title "Stock Drop Radar Android v1.1" \
-              --notes "Personal-testing APK. Stock price drops, company news, background alerts. Uses unofficial market data; alerts are not guaranteed real time."
+            gh release create v1.2.0-android StockDropRadar-Android-v1.2.apk \
+              --title "Stock Drop Radar Android v1.2" \
+              --notes "Personal-testing APK. New Settings switch enables automatic 15-minute checks. Switch off to use the regular 30-240 minute interval. Android may delay jobs to save battery."
           fi
