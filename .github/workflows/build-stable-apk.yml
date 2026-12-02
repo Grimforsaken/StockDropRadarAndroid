@@ -65,8 +65,9 @@ jobs:
           base64 -d signing/stockdropradar-key.p12.enc.b64 > "$RUNNER_TEMP/key.enc"
           openssl enc -d -aes-256-cbc -pbkdf2 -iter 250000 -md sha256 -in "$RUNNER_TEMP/key.enc" -out "$RUNNER_TEMP/key.p12" -pass env:RADAR_SIGNING_PASSWORD
           echo "451a50a004211ece9d0aa2aee768410ef358b4b1219e0af96ca6d1aa15ebd2a7  $RUNNER_TEMP/key.p12" | sha256sum -c
-          build-package/zipalign -f 4 build-package/StockDropRadar-Android-v1.3-unsigned.apk "$RUNNER_TEMP/aligned.apk"
-          java -jar build-package/apksigner.jar sign --ks "$RUNNER_TEMP/key.p12" --ks-key-alias stockdropradar --ks-pass env:RADAR_SIGNING_PASSWORD --key-pass env:RADAR_SIGNING_PASSWORD --out StockDropRadar-Android-v1.3.apk "$RUNNER_TEMP/aligned.apk"
+          # Use the APK already zipaligned by the SDK in the earlier packaging step.
+          # The copied zipalign ELF may lack shared libraries on newer runners.
+          java -jar build-package/apksigner.jar sign --ks "$RUNNER_TEMP/key.p12" --ks-key-alias stockdropradar --ks-pass env:RADAR_SIGNING_PASSWORD --key-pass env:RADAR_SIGNING_PASSWORD --out StockDropRadar-Android-v1.3.apk build-package/StockDropRadar-Android-v1.3-aligned-unsigned.apk
           java -jar build-package/apksigner.jar verify --verbose --print-certs StockDropRadar-Android-v1.3.apk
           echo "SIGNING_READY=true" >> "$GITHUB_ENV"
       - name: Upload signed APK
