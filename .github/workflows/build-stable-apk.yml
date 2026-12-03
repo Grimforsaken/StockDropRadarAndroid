@@ -23,6 +23,8 @@ jobs:
           echo 'b5cc89d833d5256a1ce88589839a7418b077713e66f8a2f810af452c295bf11a  portfolio-update.py.xz' | sha256sum --check
           xz --decompress --stdout portfolio-update.py.xz > apply_portfolio_update.py
           python3 apply_portfolio_update.py
+          # Close the stock-detail sheet before opening the holding editor.
+          sed -i 's/function editHolding(sym){/function editHolding(sym){if(selected)closeDetail();/' app/src/main/assets/index.html
           grep -q "versionCode 5" app/build.gradle
       - name: Java
         uses: actions/setup-java@v4
